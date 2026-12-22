@@ -1,0 +1,128 @@
+# GMByteBrew
+
+**ByteBrew** is a free service for game analytics, remote configs and A/B tests. GMByteBrew connects GameMaker games to it on
+**HTML5** (also inside CrazyGames), **Android** and **iOS**.
+
+- Events with a text, a number or several values, progression, custom data about the player.
+- Remote configs and A/B tests: values you change in ByteBrew's dashboard without a new build.
+- Android and iOS: purchases (ByteBrew can check the receipt), ad revenue, push notifications.
+- Stop and restart tracking, for example when the player says no.
+- A **pretend mode** to build and test your game without an account or network, on every system.
+
+**Not made or endorsed by ByteBrew.** You need your own ByteBrew account.
+
+```gml
+bytebrew_start();   // after the player agreed to analytics, where the law asks for it
+bytebrew_send_event("level_done", { level: 3, stars: 2 });
+bytebrew_load_remote_configs(function (_r) {
+    if (_r.success) daily_weapon = bytebrew_get_remote_config("daily_weapon", "wooden_sword");
+});
+```
+
+**[Guide](docs/GUIDE.md)**: setup, every function, CrazyGames, problems.
+
+## ByteBrew's SDK is not in this repository
+
+ByteBrew's terms ([docs.bytebrew.io, terms of service](https://docs.bytebrew.io/BBSettings/termsservice)) do not allow sharing its SDK, and
+whoever uses it accepts them. So you download it yourself, and you accept the terms yourself:
+
+| System | ByteBrew's file | Where it goes |
+|---|---|---|
+| HTML5 | `dist/ByteBrewSDK.js` of the npm package [bytebrew-web-sdk](https://www.npmjs.com/package/bytebrew-web-sdk) 1.0.1 | an Included File of your game, or a web address in the extension's option *Web SDK file* |
+| Android | `bytebrewlibrary-native.aar` of [ByteBrewAndroidSDK](https://github.com/ByteBrewIO/ByteBrewAndroidSDK) | `tools/add_bytebrew_sdk.py --aar` |
+| iOS | `ByteBrew.xcframework` of [ByteBrewiOSSDK](https://github.com/ByteBrewIO/ByteBrewiOSSDK) | `tools/add_bytebrew_sdk.py --ios` |
+
+Without the file the game still builds and runs: `bytebrew_start` answers `NoSdk` (`SdkError` on HTML5) and nothing is sent.
+
+## Platforms
+
+| Platform | What works |
+|---|---|
+| HTML5 | ByteBrew's web SDK: start, events, remote configs, player ID, stop and restart tracking. ByteBrew's web SDK has nothing else: the other calls answer `NotSupported` |
+| Android 5.1 (API 22) or later | everything, with ByteBrew's Android library |
+| iOS 15 or later | everything, with ByteBrew's iOS framework |
+| Windows, macOS, Linux | no SDK (ByteBrew has none for them, nor a web API to send events to): every call answers `NotSupported`. The pretend mode works |
+
+## CrazyGames
+
+CrazyGames lists ByteBrew among its partners and recommends it for analytics. What its developer pages say (read 2026-12-22):
+
+- Invite CrazyGames to your ByteBrew game as a data partner: `bytebrew@crazygames.com`
+  ([partners](https://docs.crazygames.com/resources/partners/), [requirements](https://docs.crazygames.com/requirements/intro/)).
+- **Consent is yours.** A game that collects personal data beyond the CrazyGames SDK's own needs a privacy notice or terms the player
+  can read, not a pop-up that blocks play (*User Consent* in the technical requirements). Under the developer terms each of you is a
+  separate data controller: you answer for GDPR. The CrazyGames SDK has no consent call to read. ByteBrew's web SDK sets cookies and
+  sends the session at `bytebrew_start`, so start it only once your notice allows it, and call `bytebrew_stop_tracking()` when the
+  player says no.
+- No rule there forbids third-party analytics, scripts from a CDN, cookies or calls to other servers. External links and ads are not
+  allowed: GMByteBrew shows neither.
+- Gameplay within 20 seconds, and a small first download: GMByteBrew loads ByteBrew's script only at `bytebrew_start`, after the
+  game has started. Don't wait for the remote configs before play.
+- If your game has a site lock, allow `*.crazygames.com` (and `capacitor://*.crazygames.com` for their app).
+
+Tested: the demo plays inside a page of `www.crazygames.com` that frames `games.crazygames.com`, as CrazyGames does (both names
+mapped to a local server), with the same results as on its own.
+
+## Test results
+
+2026-12-22, GameMaker runtime 2024.14.4.268. **ByteBrew's real SDK has never been started with this extension**: whoever runs it
+accepts ByteBrew's terms. The tests use the pretend mode, the parts around the SDK, and on HTML5 a stand-in of ByteBrew's web SDK
+written for these tests (`tests/web/ByteBrewSDK_mock.js`), with the same functions.
+
+| Where | Checks | What ran |
+|---|---|---|
+| Windows | 65 passed, 0 failed | every function without an SDK, the pretend mode |
+| macOS | 65 passed, 0 failed | the same |
+| Linux (Ubuntu 24.04) | 65 passed, 0 failed | the same |
+| HTML5, Edge | 80 passed, 0 failed | the same; a missing SDK file; the stand-in SDK: start, events of each kind, remote configs, player ID, stop and restart |
+| HTML5, Edge, in a CrazyGames frame | 80 passed, 0 failed | the same, the game in an iframe of games.crazygames.com |
+| iOS simulator (iOS 27.2) | 67 passed, 0 failed | the pretend mode; the native part without ByteBrew's framework |
+| Android 15 emulator | 67 passed, 0 failed | the same, with and without network |
+| Android 15 emulator, every option of the extension on | 67 passed, 0 failed | the same; push (Firebase) in the app, the advertising ID permission taken out |
+
+The Java compiles without ByteBrew's library (it finds the SDK at run time). A test library put into `AndroidSource/libs-aar` was in
+the finished APK.
+
+### Not tried
+
+- ByteBrew's real SDK on any system, so nothing ever reached ByteBrew. A ByteBrew account and its dashboard.
+- The real web SDK's file: GMByteBrew looks for it under the names its package uses, but has not loaded it.
+- A real phone, real purchases and receipt checks, real ads, push notifications.
+
+### With a ByteBrew account: a checklist
+
+Put your game ID and SDK key into the extension's options, add ByteBrew's file (above), and run the demo with *Use the real SDK and your keys*.
+
+1. *Start ByteBrew*: a session arrives in the dashboard. Leave the game for a minute and come back.
+2. Each button on the pages Events and Money arrives once, with the right values.
+3. A remote config that you set in the dashboard shows on the page Configs.
+4. *Stop sending*: nothing arrives any more. *Send again*: it arrives again.
+5. Android and iOS: a test purchase with its receipt shows as checked. A test ad's revenue arrives once.
+6. HTML5 inside CrazyGames (their developer preview): the same as 1 to 4.
+
+## ByteBrew's own GameMaker extension
+
+ByteBrew publishes one ([ByteBrewGameMakerSDK](https://github.com/ByteBrewIO/ByteBrewGameMakerSDK), 0.1.5, last change August 2024).
+It covers Android and iOS only, and its Android code of 0.1.5 does not compile (a missing comma in `ByteBrewCaller.java`). GMByteBrew
+adds HTML5 (and with it CrazyGames), callbacks, checks of every argument, time limits, the pretend mode, and runs on desktop without
+errors. It uses none of that extension's code.
+
+## The demo
+
+`source/GMByteBrew_gml`: four pages with buttons for everything above, and a list of what would go to ByteBrew. It starts in the
+pretend mode.
+
+| ![Events](docs/pictures/events.png) | ![Money](docs/pictures/money.png) |
+|---|---|
+
+## Files
+
+| Folder | |
+|---|---|
+| `source/GMByteBrew_gml/extensions/GMByteBrew` | the extension: `source/spec.gmidl`, Java, Objective-C++, JavaScript |
+| `source/GMByteBrew_gml/scripts/GMByteBrew_*` | the GML side: functions, pretend mode, the HTML5 fix |
+| `tests` | the HTML5 stand-in SDK and CrazyGames frame, the helper for the iOS simulator |
+| `tools` | build and test scripts, `add_bytebrew_sdk.py` |
+
+[HANDOFF.md](HANDOFF.md) is for whoever works on the extension. Licence: [LICENSE](LICENSE) (free, with the credit line
+*Uses GMByteBrew by Kaguva Games*), [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt).

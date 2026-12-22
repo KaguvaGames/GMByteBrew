@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMByteBrew_API",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMByteBrew_API",
+  "parent":{"name":"GMByteBrew","path":"folders/GMByteBrew.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

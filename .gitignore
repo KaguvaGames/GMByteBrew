@@ -1,0 +1,12 @@
+# build trees and scratch
+**/source/out/
+_work/
+output/
+.DS_Store
+__pycache__/
+# ByteBrew's SDK files: never in this repository (ByteBrew's terms). tools/add_bytebrew_sdk.py puts them into a game.
+**/AndroidSource/libs-aar/*.aar
+**/AndroidSource/libs-aar/*.jar
+**/iOSSourceFromMac/ByteBrew.zip
+ByteBrewSDK.js
+!tests/web/ByteBrewSDK_mock.js

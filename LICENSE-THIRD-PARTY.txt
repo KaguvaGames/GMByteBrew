@@ -1,0 +1,20 @@
+GMByteBrew: software of others
+==============================
+
+1. ByteBrew's SDKs (web bytebrew-web-sdk, Android bytebrewlibrary-native.aar, iOS ByteBrew.xcframework)
+   NOT part of this repository or package. Each developer downloads them from ByteBrew (npm, ByteBrew's GitHub) and adds them
+   to their own game. ByteBrew's terms of service apply to whoever uses them: https://docs.bytebrew.io/BBSettings/termsservice
+   GMByteBrew uses no code of ByteBrew's GameMaker extension (ByteBrewGameMakerSDK).
+
+2. Google's libraries: play-services-ads-identifier, installreferrer and, when the option "Push notifications" is on,
+   firebase-messaging (Android)
+   NOT part of this repository or package. The game's Gradle build downloads them. They have Google's own licences and terms.
+
+3. ExtensionCore and the generated code (extgen, YoYo Games)
+   The scripts and Java / C++ files that extgen writes. See the licence of extgen at github.com/YoYoGames.
+
+4. tests/web/ByteBrewSDK_mock.js
+   Written for GMByteBrew's tests. It contains no code of ByteBrew: it only has functions of the same names.
+
+"ByteBrew", "CrazyGames", "Google", "Firebase" and the other names belong to their owners. They are used only to say what this
+extension works with. None of them made or endorses GMByteBrew.

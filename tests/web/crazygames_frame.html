@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<!-- For GMByteBrew's HTML5 self-test only (tools/web/run_web_pc.sh): the game in an iframe of games.crazygames.com inside a
+     page of www.crazygames.com, as CrazyGames shows a game. Edge maps both names to this machine. -->
+<html><head><meta charset="utf-8"><title>GMByteBrew on a pretend CrazyGames page</title>
+<style>html, body { margin: 0; height: 100%; background: #0c0d14; } iframe { border: 0; width: 100%; height: 100%; }</style></head>
+<body><iframe id="game" allow="autoplay; fullscreen; gamepad" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>
+<script>
+var port = new URLSearchParams(location.search).get("port") || location.port;
+document.getElementById("game").src = "http://games.crazygames.com:" + port + "/index.html?autotest=1&bbmock=1";
+</script></body></html>

@@ -1,0 +1,40 @@
+[gml_api]
+module GMByteBrew;
+
+// The thin native layer of GMByteBrew: ByteBrew's SDK.
+//   Android: bytebrewlibrary-native.aar (com.bytebrew.bytebrewlibrary), copied into AndroidSource/libs-aar by the developer
+//   iOS:     ByteBrew.xcframework (ByteBrewNativeiOSPlugin), added to the game by the developer
+//   HTML5:   ByteBrewSDK.js of npm bytebrew-web-sdk, loaded by GMByteBrew.js (hand-written, see tools/make_ext_yy.py)
+// None of ByteBrew's files is in this repository. The native code finds the SDK at run time (reflection on Android,
+// NSClassFromString on iOS, a global object in the browser), so a game builds and runs without it.
+//
+// These functions are private. Games call the public ones (bytebrew_*) in the script GMByteBrew_functions, which holds
+// everything that can be the same everywhere: argument checks, the order of the calls, time limits, the pretend mode.
+
+// The one callback: callback(kind : string, request : number, json : string)
+//   ready            {}                         the SDK was started (HTML5: after its file has loaded)
+//   start_failed     {message}                  the SDK could not start (HTML5: its file did not load)
+//   remote_configs   {loaded : 0 / 1}           request = the number given to "load_remote_configs"
+//   validation       {processed, valid, item_id, message, timestamp}   request = the number given to "purchase"
+[global, bind = typed_gml]
+function __bytebrew_sdk_set_listener(callback : func) : unit;
+
+// 1: ByteBrew's SDK is in this build (HTML5: 1, its file is loaded by "init"), 0: it is not
+[global, bind = typed_gml]
+function __bytebrew_sdk_available() : int32;
+
+// One call to the SDK. data is a JSON object; the answer is JSON too: {"ok":1, "value":...} or {"ok":0, "error":"..."}
+//   init                 {game_id, key, engine, build, sdk_url}   sdk_url: HTML5 only
+//   is_initialized       -> value 0 / 1
+//   event                {name, kind : 0 none / 1 text / 2 number / 3 object, text, number, object}
+//   progression          {status : 0 started / 1 completed / 2 failed, environment, stage, kind : 0 / 1 text / 2 number, text, number}
+//   custom_data          {key, kind : 1 text / 2 whole number / 3 number / 4 bool, text, number}
+//   ad                   {type : "Interstitial" / "Reward" / "Banner", provider, unit, location, revenue}
+//   purchase             {store, currency, amount, item_id, category, receipt, signature, mode : 0 plain / 1 with receipt / 2 validate, request}
+//   load_remote_configs  {request}
+//   has_remote_configs   -> value 0 / 1
+//   remote_config        {key, default} -> value
+//   user_id              -> value
+//   stop_tracking, restart_tracking, start_push
+[global, bind = typed_gml]
+function __bytebrew_sdk_call(what : string, data : string) : string;

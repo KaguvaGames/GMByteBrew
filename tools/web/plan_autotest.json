@@ -1,0 +1,12 @@
+{
+  "timeout": 240000,
+  "pre": [],
+  "steps": [
+    {"until": "WEBMOCK CHECK", "timeout": 120000},
+    {"eval": "(function(){ var f = document.getElementById('game'); if (f) return { frame: f.src }; return { where: location.host, calls: (window.__bbMock || {calls: []}).calls.map(function (c) { return c.name + ' ' + JSON.stringify(c.args); }) }; })()"},
+    {"until": "SHOT 1_start", "timeout": 60000}, {"shot": "1_start"},
+    {"until": "SHOT 3_money", "timeout": 60000}, {"shot": "3_money"},
+    {"until": "SHOT 4_configs", "timeout": 60000}, {"shot": "4_configs"},
+    {"until": "RESULT=", "timeout": 60000}, {"shot": "done"}
+  ]
+}
