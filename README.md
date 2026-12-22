@@ -65,9 +65,23 @@ mapped to a local server), with the same results as on its own.
 
 ## Test results
 
-2026-12-22, GameMaker runtime 2024.14.4.268. **ByteBrew's real SDK has never been started with this extension**: whoever runs it
-accepts ByteBrew's terms. The tests use the pretend mode, the parts around the SDK, and on HTML5 a stand-in of ByteBrew's web SDK
-written for these tests (`tests/web/ByteBrewSDK_mock.js`), with the same functions.
+2026-12-22, GameMaker runtime 2024.14.4.268. **ByteBrew's SDK has never been started with a game ID and key**: no account was
+used, and nothing ever reached ByteBrew. The tests use the pretend mode, the parts around the SDK, and on HTML5 a stand-in of
+ByteBrew's web SDK written for these tests (`tests/web/ByteBrewSDK_mock.js`). It behaves as ByteBrew's real web SDK 1.0.1 does
+(see below).
+
+**ByteBrew's real web SDK file was loaded** (npm bytebrew-web-sdk 1.0.1, with the user's approval, empty keys only), and read in a
+browser:
+- Its global is `window.ByteBrewSDK.ByteBrew`, with the 9 functions of its type declarations. GMByteBrew finds it. Loading it sends
+  nothing and sets no cookie.
+- `initializeByteBrew` never throws. ByteBrew is started only when its server answers, and **events sent before that are
+  dropped**. The same happens after the page was hidden (ByteBrew ends the session and starts a new one when the player comes
+  back). So GMByteBrew reports the start as done only once ByteBrew confirms it (or `SdkError` after 20 seconds), and holds events
+  while ByteBrew starts again.
+- A player who turned tracking off keeps a cookie (`bb_tr_on`): on the next visit ByteBrew does not start, and does not keep the
+  game ID, so its own `restartTracking` cannot start it. GMByteBrew starts with tracking off (`bytebrew_is_tracking()` false), and
+  `bytebrew_restart_tracking()` starts ByteBrew with the IDs again.
+- Remote configs need only the game ID, and ByteBrew answers only when they came: GMByteBrew's time limit covers the rest.
 
 | Where | Checks | What ran |
 |---|---|---|
@@ -76,6 +90,7 @@ written for these tests (`tests/web/ByteBrewSDK_mock.js`), with the same functio
 | Linux (Ubuntu 24.04) | 65 passed, 0 failed | the same |
 | HTML5, Edge | 80 passed, 0 failed | the same; a missing SDK file; the stand-in SDK: start, events of each kind, remote configs, player ID, stop and restart |
 | HTML5, Edge, in a CrazyGames frame | 80 passed, 0 failed | the same, the game in an iframe of games.crazygames.com |
+| HTML5 glue, without GameMaker (`tools/web/run_glue_test.sh`) | 32 passed, 0 failed | the stand-in: start, a new session, stop and restart, tracking off from an earlier visit; ByteBrew's real file with empty keys: found, the start fails after the time limit, nothing sent |
 | iOS simulator (iOS 27.2) | 67 passed, 0 failed | the pretend mode; the native part without ByteBrew's framework |
 | Android 15 emulator | 67 passed, 0 failed | the same, with and without network |
 | Android 15 emulator, every option of the extension on | 67 passed, 0 failed | the same; push (Firebase) in the app, the advertising ID permission taken out |
@@ -85,8 +100,8 @@ the finished APK.
 
 ### Not tried
 
-- ByteBrew's real SDK on any system, so nothing ever reached ByteBrew. A ByteBrew account and its dashboard.
-- The real web SDK's file: GMByteBrew looks for it under the names its package uses, but has not loaded it.
+- ByteBrew's SDK with a real game ID and key on any system, so nothing ever reached ByteBrew. A ByteBrew account and its dashboard.
+- The real web SDK's answers from ByteBrew's server (a start, events, remote configs): only its file was loaded, with empty keys.
 - A real phone, real purchases and receipt checks, real ads, push notifications.
 
 ### With a ByteBrew account: a checklist

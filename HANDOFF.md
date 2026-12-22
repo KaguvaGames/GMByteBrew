@@ -12,7 +12,8 @@
   - iOS: `NSClassFromString(@"ByteBrewNativeiOSPlugin")` and `objc_msgSend` with the types of the 0.1.4 header.
   - Web: a script tag with the option *Web SDK file*; a relative name resolves against the folder of the extension's own script
     (`html5game/`). `findSdk()` takes `window.ByteBrew`, or any window property whose name has "bytebrew" and holds a `ByteBrew`
-    with `initializeByteBrew`. **Never tried with the real file**: check that first when someone has the user's yes.
+    with `initializeByteBrew`. The real 1.0.1 file puts `window.ByteBrewSDK.ByteBrew` (checked 2026-12-22).
+  "ready" waits for `isByteBrewInitialized()`, and events wait in `sendEvent` while it is false (see README, Test results).
 - **Everything else is GML:** checks, the waiting queue, joined remote-config requests (asked 1.5 s after the start), time limits,
   the pretend mode. All calls go through `__bytebrew_do` (real or pretended); sending ones through `__bytebrew_send`.
 - Change `spec.gmidl`, run `bash tools/extgen_on_mac.sh` (extgen, the HTML5 callback patch, `tools/make_ext_yy.py`).
@@ -27,7 +28,11 @@
 - ByteBrew's terms (docs.bytebrew.io/BBSettings/termsservice) call the SDKs proprietary, forbid copying and sharing them, and count
   any use as accepting the terms. So: **no ByteBrew file in this repository**, and `.gitignore` keeps a developer's copy out.
 - Ask the project's owner before running the real SDK or using a ByteBrew account or key.
-- The HTML5 tests use `tests/web/ByteBrewSDK_mock.js`, our own stand-in with the same function names.
+- The HTML5 tests use `tests/web/ByteBrewSDK_mock.js`, our own stand-in. It copies how ByteBrew's real web SDK 1.0.1 behaves
+  (read in a browser on 2026-12-22): `window.ByteBrewSDK.ByteBrew`, a start that completes when the server answers, events dropped
+  before it, the `bb_tr_on` cookie, no stored IDs when starting with tracking off. Keep it in step when ByteBrew changes.
+- `tools/web/run_glue_test.sh [ByteBrewSDK.js]` tests the JavaScript glue without GameMaker; with ByteBrew's real file (empty keys
+  only) it checks the file is found and sends nothing. The real file is copied to a temporary folder only.
 
 ## Tests
 

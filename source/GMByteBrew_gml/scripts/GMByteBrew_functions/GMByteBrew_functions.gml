@@ -223,6 +223,7 @@ function __bytebrew_receive(_kind, _request, _json)
             if (!_s.started || _s.ready) break;
             _s.ready = true;
             _s.ready_at = current_time;
+            if (real(_d[$ "tracking"] ?? 1) == 0) _s.tracking = false; // HTML5: the player turned tracking off on an earlier visit
             __bytebrew_later(_s.start_callback, __bytebrew_result(ByteBrewStatus.Ok, ""));
             _s.start_callback = undefined;
             var _waiting = _s.waiting;

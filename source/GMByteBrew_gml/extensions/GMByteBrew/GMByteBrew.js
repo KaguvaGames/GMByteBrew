@@ -16,8 +16,14 @@ var GMBB = (function () {
         queue: [],           // packets on their way to GML: Uint8Array each
         sdk: null,           // ByteBrew's class once its file has loaded
         loading: false,
-        started: false
+        started: false,
+        tracking: true,      // false after stop_tracking, or when an earlier visit turned tracking off
+        pending: [],         // events held while ByteBrew is not initialized (see sendEvent)
+        ids: null,           // [game ID, key, build] given to initializeByteBrew
+        startedOff: false,   // the start found tracking off: ByteBrew never kept the IDs
+        timer: 0
     };
+    var START_LIMIT_MS = 20000, POLL_MS = 100, PENDING_MAX = 1000;
 
     // GameMaker puts a game's Included Files beside this file (html5game/): a plain file name is looked for there
     var here = (typeof document !== "undefined" && document.currentScript && document.currentScript.src)
@@ -33,6 +39,7 @@ var GMBB = (function () {
     function findSdk() {
         var w = (typeof window !== "undefined") ? window : {};
         var isSdk = function (o) { return !!o && typeof o.initializeByteBrew === "function"; };
+        if (w.ByteBrewSDK && isSdk(w.ByteBrewSDK.ByteBrew)) return w.ByteBrewSDK.ByteBrew;  // bytebrew-web-sdk 1.0.1
         if (isSdk(w.ByteBrew)) return w.ByteBrew;
         var names = Object.keys(w);
         for (var i = 0; i < names.length && i < 100000; i++) {
@@ -113,12 +120,33 @@ var GMBB = (function () {
             if (!sdk) { emit("start_failed", 0, { message: "ByteBrew's web SDK loaded, but its ByteBrew class was not found" }); return; }
             try {
                 sdk.initializeByteBrew(str(d.game_id), str(d.key), str(d.build));
-                st.sdk = sdk;
-                st.started = true;
-                emit("ready", 0, {});
             } catch (e) {
                 emit("start_failed", 0, { message: "initializeByteBrew: " + e });
+                return;
             }
+            // A player who turned tracking off on an earlier visit: ByteBrew does not start, and keeps it off
+            // until restartTracking. The game is told, so that bytebrew_restart_tracking still works.
+            st.ids = [str(d.game_id), str(d.key), str(d.build)];
+            if (trackingCookie() === "false") {
+                st.sdk = sdk; st.started = true; st.tracking = false; st.startedOff = true;
+                emit("ready", 0, { tracking: 0 });
+                return;
+            }
+            // ByteBrew's start is done when its server answers (isByteBrewInitialized turns true): events sent before
+            // that are dropped by the SDK, so the game hears "ready" only then
+            var began = Date.now();
+            var wait = function () {
+                var done = false;
+                try { done = !!sdk.isByteBrewInitialized(); } catch (e) { }
+                if (done) { st.sdk = sdk; st.started = true; emit("ready", 0, {}); return; }
+                if (Date.now() - began >= START_LIMIT_MS) {
+                    emit("start_failed", 0, { message: "ByteBrew did not confirm the start in " + (START_LIMIT_MS / 1000) +
+                        " s: a wrong game ID or SDK key, no network, or a blocker (the browser's console has ByteBrew's words)" });
+                    return;
+                }
+                setTimeout(wait, POLL_MS);
+            };
+            wait();
         };
         st.loading = true;
         if (findSdk()) { setTimeout(begin, 0); return ok(); }  // the page loaded it already
@@ -135,6 +163,41 @@ var GMBB = (function () {
         return ok();
     }
 
+    // ByteBrew's tracking cookie (bb_tr_on): "false" after stopTracking, also on a later visit
+    function trackingCookie() {
+        if (typeof document === "undefined" || !document.cookie) return "";
+        var m = /(?:^|;\s*)bb_tr_on=([^;]*)/.exec(document.cookie);
+        return m ? decodeURIComponent(m[1]) : "";
+    }
+
+    function initialized() { try { return !!st.sdk.isByteBrewInitialized(); } catch (e) { return true; } }
+
+    function sendNow(sdk, d) {
+        switch (Number(d.kind)) {
+            case 1: sdk.newCustomEvent(str(d.name), str(d.text)); break;
+            case 2: sdk.newCustomEvent(str(d.name), Number(d.number)); break;
+            case 3: sdk.newCustomEvent(str(d.name), d.object || {}); break;
+            default: sdk.newCustomEvent(str(d.name)); break;
+        }
+    }
+
+    // ByteBrew drops events while it is not initialized: after restartTracking, and while it starts a new session when
+    // the page comes back after being hidden. Such events wait here and go out once it is initialized again.
+    function sendEvent(d) {
+        if (initialized() && st.pending.length === 0) { sendNow(st.sdk, d); return; }
+        if (st.pending.length >= PENDING_MAX) st.pending.shift();
+        st.pending.push(d);
+        if (!st.timer) st.timer = setInterval(flush, POLL_MS);
+    }
+    function flush() {
+        if (!st.tracking) { st.pending = []; }
+        else if (initialized()) {
+            var list = st.pending; st.pending = [];
+            for (var i = 0; i < list.length; i++) { try { sendNow(st.sdk, list[i]); } catch (e) { warn("event: " + e); } }
+        }
+        if (st.pending.length === 0 && st.timer) { clearInterval(st.timer); st.timer = 0; }
+    }
+
     function run(what, d) {
         if (what === "init") return start(d);
         var sdk = st.sdk;
@@ -143,12 +206,8 @@ var GMBB = (function () {
             case "is_initialized":
                 return ok(typeof sdk.isByteBrewInitialized === "function" ? (sdk.isByteBrewInitialized() ? 1 : 0) : 1);
             case "event":
-                switch (Number(d.kind)) {
-                    case 1: sdk.newCustomEvent(str(d.name), str(d.text)); break;
-                    case 2: sdk.newCustomEvent(str(d.name), Number(d.number)); break;
-                    case 3: sdk.newCustomEvent(str(d.name), d.object || {}); break;
-                    default: sdk.newCustomEvent(str(d.name)); break;
-                }
+                if (!st.tracking) return ok();
+                sendEvent(d);
                 return ok();
             case "load_remote_configs":
                 var request = Number(d.request) || 0, answered = false;
@@ -168,11 +227,17 @@ var GMBB = (function () {
             case "user_id":
                 return ok(str(sdk.getUserID()));
             case "stop_tracking":
+                st.tracking = false;
+                st.pending = [];
                 sdk.stopTracking();
                 return ok();
             case "restart_tracking":
                 if (typeof sdk.restartTracking !== "function") return fail("restartTracking is not in this web SDK");
+                st.tracking = true;
                 sdk.restartTracking();
+                // ByteBrew 1.0.1 does not keep the IDs when it starts with tracking off, so its own restart cannot start
+                // it: start it here. Events wait for it meanwhile (sendEvent).
+                if (st.startedOff && !initialized() && st.ids) { st.startedOff = false; sdk.initializeByteBrew(st.ids[0], st.ids[1], st.ids[2]); }
                 return ok();
         }
         return fail(what + " is not in ByteBrew's web SDK");

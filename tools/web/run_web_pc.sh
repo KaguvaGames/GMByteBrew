@@ -28,6 +28,7 @@ run() { # name url [edge flags]
     mkdir -p "$O/$1"
     EDGE_ARGS="$3" node "$ROOT/tools/web/bb_cdp.mjs" "$2" "$O/$1" "$ROOT/tools/web/plan_autotest.json"
     echo "== $1"; grep -E "\] (FAIL|INFO|start|done|checks)|BBMOCK|\[eval\]|\[exception\]|\[timeout\]|Unhandled|\[cdp-error\]" "$O/$1/console.txt" | cut -c1-400
+    if grep -q "BBMOCK DROPPED" "$O/$1/console.txt"; then echo "FAIL: ByteBrew (the stand-in) dropped an event sent before it was ready"; fi
 }
 run localhost "http://localhost:$PORT/index.html?autotest=1&bbmock=1"
 run crazygames "http://www.crazygames.com:$PORT/crazygames_frame.html?port=$PORT" "--host-resolver-rules=MAP *.crazygames.com 127.0.0.1"

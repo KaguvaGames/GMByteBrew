@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>GMByteBrew glue self-test</title></head>
+<body>
+<!-- Tests extensions/GMByteBrew/GMByteBrew.js without GameMaker, against the stand-in SDK or ByteBrew's real file
+     (tools/web/run_glue_test.sh). Query: sdk=<file>, real=1 (ByteBrew's own file: empty keys only), cookieoff=1 (as after a
+     visit where the player turned tracking off). Writes "GLUE PASS|FAIL ..." and "GLUE RESULT=PASS|FAIL" to the console. -->
+<script>
+var Q = new URLSearchParams(location.search), REAL = Q.get("real") === "1", COOKIEOFF = Q.get("cookieoff") === "1";
+document.cookie = "bb_tr_on=" + (COOKIEOFF ? "false" : "true") + "; path=/";
+</script>
+<script src="GMByteBrew.js"></script>
+<script>
+(async function () {
+    var failed = 0, passed = 0;
+    function check(name, ok, detail) { if (ok) passed++; else failed++; console.log("GLUE " + (ok ? "PASS " : "FAIL ") + name + (detail === undefined ? "" : "  (" + detail + ")")); }
+    var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    // what the glue hands to GML: [kind, request, json] per packet (extgen's dispatch format)
+    var got = [], buf = new ArrayBuffer(65536);
+    function pump() {
+        var n = gmbb_js_GMByteBrew_invocation_handler(buf, buf.byteLength);
+        if (n <= 0) return;
+        var dv = new DataView(buf), p = 0, dec = new TextDecoder();
+        p += 1; var count = dv.getUint16(p, true); p += 2;
+        for (var i = 0; i < count; i++) {
+            p += 8 + 1 + 1; var argc = dv.getUint16(p, true); p += 2; var args = [];
+            for (var a = 0; a < argc; a++) {
+                var t = dv.getUint8(p); p += 1;
+                if (t === 11) { var len = dv.getUint32(p, true); p += 4; args.push(dec.decode(new Uint8Array(buf, p, len))); p += len + 1; }
+                else { args.push(dv.getFloat64(p, true)); p += 8; }
+            }
+            got.push({ kind: args[0], request: args[1], data: JSON.parse(args[2]), at: Date.now() });
+        }
+    }
+    setInterval(pump, 20);
+    async function waitFor(kind, ms) {
+        var t0 = Date.now();
+        while (Date.now() - t0 < ms) { var f = got.find(function (g) { return g.kind === kind; }); if (f) return f; await sleep(20); }
+        return null;
+    }
+    function call(what, data) { return JSON.parse(gmbb_js_bytebrew_sdk_call(what, JSON.stringify(data || {}))); }
+    function sdk() { return window.ByteBrewSDK && window.ByteBrewSDK.ByteBrew; }
+    function sent(name) { return ((window.__bbMock || { calls: [] }).calls).filter(function (c) { return c.name === "newCustomEvent" && c.args[0] === name; }).length; }
+
+    gmbb_js_bytebrew_sdk_set_listener(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]).buffer, 8);
+    var keys = REAL ? { game_id: "", key: "" } : { game_id: "glue-game", key: "glue-key" };
+    var t0 = Date.now();
+    check("init accepted", call("init", Object.assign({ build: "1.0.0", sdk_url: Q.get("sdk") }, keys)).ok === 1);
+
+    if (COOKIEOFF) {
+        var r = await waitFor("ready", 3000);
+        check("tracking off from an earlier visit: ready at once, tracking 0", !!r && r.data.tracking === 0, r && JSON.stringify(r.data));
+        check("the SDK found as window.ByteBrewSDK.ByteBrew", !!sdk() && typeof sdk().initializeByteBrew === "function");
+        check("not initialized", !sdk().isByteBrewInitialized());
+        if (!REAL) {
+            check("restart", call("restart_tracking").ok === 1);
+            check("an event right after the restart is accepted", call("event", { name: "after_restart", kind: 0 }).ok === 1);
+            await sleep(800);
+            check("it went out once ByteBrew started", sent("after_restart") === 1 && window.__bbMock.dropped === 0, "dropped " + window.__bbMock.dropped);
+        }
+    } else if (REAL) {
+        var f = await waitFor("start_failed", 25000);
+        check("real SDK, empty keys: the start fails", !!f, f && f.data.message);
+        check("and only after the time limit, not as ready", !got.some(function (g) { return g.kind === "ready"; }) && Date.now() - t0 >= 19000, (Date.now() - t0) + " ms");
+        check("the SDK found as window.ByteBrewSDK.ByteBrew", !!sdk() && typeof sdk().initializeByteBrew === "function");
+        var other = performance.getEntriesByType("resource").map(function (e) { return e.name; }).filter(function (u) { return u.indexOf(location.origin) !== 0; });
+        check("nothing was sent anywhere", other.length === 0, other.join(" "));
+    } else {
+        var r2 = await waitFor("ready", 5000);
+        check("ready", !!r2);
+        check("ready only once ByteBrew is initialized", !!r2 && sdk().isByteBrewInitialized() && r2.at - t0 >= 250, r2 && (r2.at - t0) + " ms");
+        check("event", call("event", { name: "plain", kind: 0 }).ok === 1 && sent("plain") === 1);
+        check("object event", call("event", { name: "detailed", kind: 3, object: { level: 3 } }).ok === 1 && sent("detailed") === 1);
+        window.__bbMock.newSession();   // the page was hidden and came back: ByteBrew starts a new session
+        check("event during a new session start: accepted", call("event", { name: "during_new_session", kind: 2, number: 5 }).ok === 1);
+        check("not sent yet", sent("during_new_session") === 0);
+        await sleep(800);
+        check("sent once ByteBrew started again", sent("during_new_session") === 1);
+        check("stop", call("stop_tracking").ok === 1 && /bb_tr_on=false/.test(document.cookie));
+        call("event", { name: "while_stopped", kind: 0 });
+        check("restart", call("restart_tracking").ok === 1);
+        call("event", { name: "after_restart", kind: 0 });
+        await sleep(500);
+        check("nothing sent while stopped, sent after the restart", sent("while_stopped") === 0 && sent("after_restart") === 1);
+        var rc = 0;
+        check("remote configs asked", call("load_remote_configs", { request: 7 }).ok === 1);
+        var c = await waitFor("remote_configs", 3000);
+        check("remote configs came", !!c && c.request === 7 && c.data.loaded === 1);
+        check("a value", call("remote_config", { key: "color", "default": "red" }).value === "blue");
+        check("user id", call("user_id").value === "mock-user-42");
+        check("no event was dropped by the SDK", window.__bbMock.dropped === 0, window.__bbMock.dropped);
+    }
+    console.log("GLUE checks: " + passed + " passed, " + failed + " failed");
+    console.log("GLUE RESULT=" + (failed ? "FAIL" : "PASS"));
+})();
+</script>
+</body></html>

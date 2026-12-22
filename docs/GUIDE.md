@@ -126,6 +126,11 @@ bytebrew_send_ad_event(ByteBrewAdType.Reward, { provider: "AdMob", unit: "reward
 - The script loads at `bytebrew_start`, not with the page, so it never slows the first frame.
 - If it cannot load (file missing, blocked by an ad blocker, no network) the start's callback gets `SdkError`, and the other calls
   answer `NotStarted`. The game goes on.
+- The start is done when ByteBrew's server confirms it: a wrong game ID or key, no network or a blocker give `SdkError` after
+  20 seconds. ByteBrew drops events sent before its start, and while it starts a new session when the page comes back after being
+  hidden: GMByteBrew holds them meanwhile and sends them after.
+- A player who turned tracking off keeps that choice in a cookie: on the next visit the start answers `Ok` with
+  `bytebrew_is_tracking()` false, and `bytebrew_restart_tracking()` turns it on again.
 - ByteBrew's web SDK sets cookies and talks to ByteBrew's servers.
 - **CrazyGames** (its developer pages, read 2026-12-22): it recommends ByteBrew and asks you to invite `bytebrew@crazygames.com` as a
   data partner. You are responsible for consent: a privacy notice the player can read, no pop-up that blocks play. It has no rule
@@ -190,7 +195,8 @@ All functions that send return a `ByteBrewStatus`. `bytebrew_get_last_error()` h
 ## 11. When something does not work
 
 - **`NoSdk`**: ByteBrew's .aar or framework is not in the build. Run `tools/add_bytebrew_sdk.py` with GameMaker closed, and build again.
-- **HTML5 `SdkError` at the start**: the script did not load. Is `ByteBrewSDK.js` in the Included Files, and is the option *Web SDK file*
+- **HTML5 `SdkError` at the start**: the script did not load, or ByteBrew did not confirm the start in 20 seconds (the browser's
+  console shows ByteBrew's own messages). Is `ByteBrewSDK.js` in the Included Files, and is the option *Web SDK file*
   its name? The browser's console shows the address it tried. An ad blocker may block it too.
 - **`NoKeys`**: fill in the options of this platform, or give `game_id` and `sdk_key` to `bytebrew_start`.
 - **Nothing in ByteBrew's dashboard**: events can take a while to show. Check that the game ID and key are of this platform, and that
