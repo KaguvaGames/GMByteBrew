@@ -21,6 +21,19 @@ bytebrew_load_remote_configs(function (_r) {
 
 **[Guide](docs/GUIDE.md)**: setup, every function, CrazyGames, problems.
 
+## When to use it
+
+**A good choice for:**
+
+- Web games on CrazyGames, which names ByteBrew among its partners, that want statistics and values changed from a dashboard.
+- Phone games that want events, A/B tests, purchases and ad income in one free service.
+
+**Better with something else:**
+
+- Computer games: ByteBrew has no SDK there. GMGameAnalytics works on Windows, macOS and Linux.
+- Projects that want everything in one import: ByteBrew's terms make you download its SDK yourself.
+- A release with no time for testing: it has never been started with a real ByteBrew key.
+
 ## ByteBrew's SDK is not in this repository
 
 ByteBrew's terms ([docs.bytebrew.io, terms of service](https://docs.bytebrew.io/BBSettings/termsservice)) do not allow sharing its SDK, and
