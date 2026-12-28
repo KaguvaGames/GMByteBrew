@@ -12,7 +12,7 @@ rm -rf "$O"; mkdir -p "$O"
 python "$ROOT/tests/web/add_mock.py" "$O/proj/GMByteBrew_gml" > /dev/null || exit 1
 ssh windowspc "(if exist $W rmdir /s /q $W) & mkdir $W\\src" >/dev/null 2>&1
 tar cf - -C "$O/proj" GMByteBrew_gml | ssh windowspc "cd /d $W\\src && tar xmf -" 2>/dev/null
-scp -q "$ROOT/../GameNetworkingSockets/tools/html5_check/build_html5.ps1" windowspc:C:/GMByteBrew_work/ 2>/dev/null
+scp -q "$ROOT/tools/web/build_html5.ps1" windowspc:C:/GMByteBrew_work/ 2>/dev/null
 ssh windowspc "$PS -File C:\\GMByteBrew_work\\build_html5.ps1 -Project $W\\src\\GMByteBrew_gml\\GMByteBrew.yyp -Out $W" 2>/dev/null
 scp -q windowspc:C:/GMByteBrew_work/web/build.log windowspc:C:/GMByteBrew_work/web/out/game.zip "$O/" 2>/dev/null
 ssh windowspc "rmdir /s /q $W" >/dev/null 2>&1
