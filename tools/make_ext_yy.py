@@ -90,7 +90,7 @@ d = {
     "$GMExtension": "", "%Name": N, "androidactivityinject": None, "androidclassname": N,
     "androidcodeinjection": android.replace("\n", "\r\n"), "androidinject": None, "androidmanifestinject": None,
     "androidPermissions": ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"], "androidProps": True,
-    "androidsourcedir": "", "author": "Kaguva Games", "classname": N, "copyToTargets": IOS | ANDROID | HTML5,
+    "androidsourcedir": "", "author": "Kaguva", "classname": N, "copyToTargets": IOS | ANDROID | HTML5,
     "description": "Game analytics, remote configs and A/B tests with ByteBrew for Android, iOS and HTML5 (CrazyGames). Not made or endorsed by ByteBrew.",
     "exportToGame": True, "extensionVersion": "1.0.0",
     "files": [{"$GMExtensionFile": "v1", "%Name": "", "constants": [], "copyToTargets": IOS | ANDROID, "filename": N + ".ext", "final": "",

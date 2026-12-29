@@ -12,7 +12,7 @@
   ],
   "androidProps": true,
   "androidsourcedir": "",
-  "author": "Kaguva Games",
+  "author": "Kaguva",
   "classname": "GMByteBrew",
   "copyToTargets": 44,
   "description": "Game analytics, remote configs and A/B tests with ByteBrew for Android, iOS and HTML5 (CrazyGames). Not made or endorsed by ByteBrew.",

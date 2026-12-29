@@ -153,4 +153,4 @@ pretend mode.
 | `tools` | build and test scripts, `add_bytebrew_sdk.py` |
 
 [HANDOFF.md](HANDOFF.md) is for whoever works on the extension. Licence: [LICENSE](LICENSE) (free, with the credit line
-*Uses GMByteBrew by Kaguva Games*), [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt).
+*Uses GMByteBrew by Kaguva*), [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt).
